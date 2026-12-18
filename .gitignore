@@ -9,3 +9,4 @@ node_modules
 next-env.d.ts
 .tmp
 .reviewer-password.local
+.stripe-live.local.json
