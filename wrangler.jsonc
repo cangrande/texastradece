@@ -8,7 +8,7 @@
   "assets": { "directory": ".open-next/assets", "binding": "ASSETS" },
   "observability": { "enabled": true },
   "d1_databases": [
-    { "binding": "DB", "database_name": "texastradece-db", "database_id": "LOCAL_DEV_ID", "migrations_dir": "migrations" }
+    { "binding": "DB", "database_name": "texastradece-db", "database_id": "fc9c4f02-8021-4ef9-b84a-b24193231de5", "migrations_dir": "migrations" }
   ],
   "r2_buckets": [
     { "binding": "CERTIFICATES_BUCKET", "bucket_name": "texastradece-private-certs" }
