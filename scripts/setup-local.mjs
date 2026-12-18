@@ -1,10 +1,14 @@
-// Creates .dev.vars with random secrets if it does not exist. Safe to re-run.
-import { existsSync, writeFileSync } from "node:fs";
+// Creates .dev.vars with random secrets if it does not exist, and makes sure a local TDLR reviewer
+// password exists (plaintext in .reviewer-password.local, hash in .dev.vars; both gitignored). Safe to re-run.
+import { existsSync, readFileSync, writeFileSync, appendFileSync } from "node:fs";
 import { randomBytes } from "node:crypto";
+import { hashPassword, randomPassword } from "./hash-reviewer-password.mjs";
 
 const path = new URL("../.dev.vars", import.meta.url);
+const pwPath = new URL("../.reviewer-password.local", import.meta.url);
+
 if (existsSync(path)) {
-  console.log(".dev.vars already exists, leaving it alone.");
+  console.log(".dev.vars already exists, leaving its other values alone.");
 } else {
   const vars = `# Local development secrets (gitignored). Regenerate with: rm .dev.vars && node scripts/setup-local.mjs
 SESSION_SECRET=${randomBytes(32).toString("hex")}
@@ -22,4 +26,15 @@ RESEND_API_KEY=
 `;
   writeFileSync(path, vars, { mode: 0o600 });
   console.log("Wrote .dev.vars with random SESSION_SECRET and STRIPE_WEBHOOK_SECRET.");
+}
+
+const current = readFileSync(path, "utf8");
+const hasHash = /^REVIEWER_PASSWORD_HASH=pbkdf2-sha256\$/m.test(current);
+if (!hasHash || !existsSync(pwPath)) {
+  const password = randomPassword();
+  const line = `REVIEWER_PASSWORD_HASH=${hashPassword(password)}`;
+  if (/^REVIEWER_PASSWORD_HASH=.*$/m.test(current)) writeFileSync(path, current.replace(/^REVIEWER_PASSWORD_HASH=.*$/m, line), { mode: 0o600 });
+  else appendFileSync(path, `${current.endsWith("\n") ? "" : "\n"}${line}\n`);
+  writeFileSync(pwPath, `${password}\n`, { mode: 0o600 });
+  console.log("Local reviewer password written to .reviewer-password.local (hash in .dev.vars).");
 }

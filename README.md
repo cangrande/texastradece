@@ -33,7 +33,7 @@ Once signed in as the admin you can read all mail at `/admin/outbox`.
 | Account | Role | What it does |
 | --- | --- | --- |
 | `niccolo@tyrantinc.com` | admin | `/admin` (TDLR CSV export, mark reported) and `/admin/outbox`. Nobody else can open these. |
-| `reviewer@texastradece.com` | reviewer | `/course` unlocks all 8 lessons immediately (for TDLR content evaluation). No certificate is issued to this account. |
+| `reviewer@texastradece.com` | reviewer | Signs in with a static password at `/login/reviewer` (local password: `.reviewer-password.local`, created by `node scripts/setup-local.mjs`). `/course` unlocks all 8 lessons immediately for TDLR content evaluation. No certificate is issued to this account. |
 | anyone who enrolls | student | Lessons unlock in order; each needs the full 1,500 seconds and a passed quiz (2 of 3). |
 
 ### Payments in mock mode

@@ -17,4 +17,6 @@ interface CloudflareEnv {
   STRIPE_PRICE_SINGLE?: string;
   STRIPE_PRICE_BULK?: string;
   RESEND_API_KEY?: string;
+  REVIEWER_PASSWORD_HASH?: string;
+  REVIEWER_ACCESS_UNTIL?: string;
 }

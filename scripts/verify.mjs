@@ -17,10 +17,12 @@ const BASE = process.env.VERIFY_BASE || "http://localhost:8787";
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const RUN = Date.now().toString(36);
 
+execFileSync("node", [`${ROOT}scripts/setup-local.mjs`], { cwd: ROOT, stdio: "ignore" }); // ensures local reviewer password exists
 const vars = Object.fromEntries(
   readFileSync(`${ROOT}.dev.vars`, "utf8").split("\n").filter((l) => l.includes("=") && !l.startsWith("#")).map((l) => [l.slice(0, l.indexOf("=")), l.slice(l.indexOf("=") + 1)]),
 );
 const WHSEC = vars.STRIPE_WEBHOOK_SECRET;
+const REVIEWER_PW = readFileSync(`${ROOT}.reviewer-password.local`, "utf8").trim();
 if (!WHSEC) throw new Error("STRIPE_WEBHOOK_SECRET missing from .dev.vars (run node scripts/setup-local.mjs)");
 
 // ---------- helpers ----------
@@ -386,6 +388,28 @@ async function main() {
     walk(ROOT.replace(/\/$/, ""));
     eq(bad.length, 0, `dash characters found in: ${bad.join(", ")}`);
     eq(d1("select count(*) n from lessons where body_markdown like '%DRAFT - PENDING SME REVIEW%'")[0].n, 8, "draft label inside lesson bodies");
+  });
+
+  await check("X5", "EXTRA: TDLR reviewer static password login (hashed secret, reviewer-only, rate limited); students stay OTP-only", async () => {
+    const pw = (email, password) => http("/api/auth/password", { method: "POST", body: { email, password } });
+    d1("delete from password_login_attempts");
+    const good = await pw("reviewer@texastradece.com", REVIEWER_PW);
+    eq(good.status, 200, "correct reviewer password");
+    const cookie = good.headers.getSetCookie()[0].split(";")[0];
+    const rs = await http("/api/course", { cookie });
+    eq(rs.json.state.reviewer, true, "password session is the reviewer");
+    eq(rs.json.state.lessons.filter((l) => l.unlocked).length, 8, "all 8 lessons unlocked via password login");
+    eq((await pw("Reviewer@TexasTradeCE.com", REVIEWER_PW)).status, 200, "username is case-insensitive");
+    eq((await pw("reviewer@texastradece.com", REVIEWER_PW + "x")).status, 401, "wrong password");
+    eq((await pw("niccolo@tyrantinc.com", REVIEWER_PW)).status, 401, "admin cannot use password login");
+    eq((await pw(A.email, REVIEWER_PW)).status, 401, "student cannot use password login");
+    assert(!readFileSync(`${ROOT}.dev.vars`, "utf8").includes(REVIEWER_PW), "plaintext password not in .dev.vars");
+    const page = await http("/login/reviewer");
+    eq(page.status, 200, "/login/reviewer page");
+    for (let i = 0; i < 7; i++) await pw("reviewer@texastradece.com", "wrong-password-" + i);
+    eq((await pw("reviewer@texastradece.com", REVIEWER_PW)).status, 429, "locked after 10 failures even with correct password");
+    d1("delete from password_login_attempts");
+    return "password login works, reviewer only, 429 after 10 failures";
   });
 
   const failed = results.filter((r) => !r.ok);

@@ -10,6 +10,7 @@ export default async function Login({ searchParams }: { searchParams: Promise<{ 
       <h1>Sign in</h1>
       <p>We email you a one-time code. No password needed.</p>
       <LoginForm next={safe} />
+      <p className="muted">TDLR course reviewer? <a href="/login/reviewer">Sign in with username and password</a>.</p>
     </>
   );
 }

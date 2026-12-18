@@ -18,7 +18,7 @@ Do these before you mail the MUL101 and ELC100N packet or flip the site to appro
 3. **Stripe TexasTradeCE sub-account.** Create it in the Dashboard (under the eurodrivepass login) so statements read TEXASTRADECE. Both Stripe scripts refuse to continue on another account without an explicit override.
 4. **Physical street address for Form MUL101.** A P.O. Box is not accepted as the physical address of record. Put the real address on the form and in the site footer/certificate provider block if TDLR wants it there.
 5. Other items you still own: replace `TDLR_COURSE_NUMBER` / `TDLR_PROVIDER_NUMBER` with the real numbers when issued, set up Resend (domain authentication) and Cloudflare Email Routing, write terms/refund/privacy pages, and decide who answers `support@texastradece.com`.
-6. **Reviewer test login.** TDLR asked for an internet test login: give them `reviewer@texastradece.com`. Because sign-in is by emailed code, make sure that mailbox is routed to you (Email Routing) so you can read the code and pass it on, or arrange another way for them to receive it.
+6. **Reviewer test login.** Form ELC100N needs a test login for TDLR evaluators. Give them the URL `https://texastradece.com/login/reviewer`, username `reviewer@texastradece.com`, and the password you generate below. This is a static password login (no emailed code), available only to that one account; students and admin still sign in by emailed code. Set `REVIEWER_ACCESS_UNTIL` to one year after filing if you want access to end automatically (leave unset for no expiry). After 10 failed attempts in 15 minutes the login pauses for 15 minutes.
 
 ## Production deploy (PRD section 6 sequence)
 
@@ -37,6 +37,13 @@ node scripts/seed.mjs --remote                    # lessons, quiz, admin + revie
 
 openssl rand -hex 32 | npx wrangler secret put SESSION_SECRET
 npx wrangler secret put RESEND_API_KEY
+
+# TDLR reviewer password: prints a random password + its hash. Keep the password for Form ELC100N.
+node scripts/hash-reviewer-password.mjs
+# then store ONLY the hash as a secret (paste the REVIEWER_PASSWORD_HASH line value):
+npx wrangler secret put REVIEWER_PASSWORD_HASH
+# optional: end reviewer access on a date (YYYY-MM-DD)
+echo 2027-12-31 | npx wrangler secret put REVIEWER_ACCESS_UNTIL
 ```
 
 `wrangler.jsonc` already sets the production defaults `PAYMENT_MODE=stripe`, `EMAIL_MODE=resend`, `NEXT_PUBLIC_TDLR_STATUS=pending`, `SITE_URL=https://texastradece.com`. If the Worker does not exist yet, deploy once first (step 5) or let `wrangler secret put` offer to create it.

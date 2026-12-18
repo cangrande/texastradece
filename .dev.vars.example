@@ -12,3 +12,7 @@ RESEND_API_KEY=
 SITE_URL=http://localhost:8787
 TDLR_COURSE_NUMBER=PENDING-ASSIGNMENT
 TDLR_PROVIDER_NUMBER=PENDING-ASSIGNMENT
+# TDLR reviewer static login. Generate with: node scripts/hash-reviewer-password.mjs
+REVIEWER_PASSWORD_HASH=
+# Optional last day of reviewer access (YYYY-MM-DD)
+REVIEWER_ACCESS_UNTIL=
