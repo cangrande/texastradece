@@ -1,0 +1,28 @@
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "texastradece",
+  "main": ".open-next/worker.js",
+  "upload_source_maps": true,
+  "compatibility_date": "2026-12-18",
+  "compatibility_flags": ["nodejs_compat"],
+  "assets": { "directory": ".open-next/assets", "binding": "ASSETS" },
+  "observability": { "enabled": true },
+  "d1_databases": [
+    { "binding": "DB", "database_name": "texastradece-db", "database_id": "LOCAL_DEV_ID", "migrations_dir": "migrations" }
+  ],
+  "r2_buckets": [
+    { "binding": "CERTIFICATES_BUCKET", "bucket_name": "texastradece-private-certs" }
+  ],
+  // Production-safe defaults. Local development overrides these in .dev.vars.
+  "vars": {
+    "PAYMENT_MODE": "stripe",
+    "EMAIL_MODE": "resend",
+    "NEXT_PUBLIC_TDLR_STATUS": "pending",
+    "TDLR_COURSE_NUMBER": "PENDING-ASSIGNMENT",
+    "TDLR_PROVIDER_NUMBER": "PENDING-ASSIGNMENT",
+    "SITE_URL": "https://texastradece.com",
+    "ADMIN_EMAIL": "niccolo@tyrantinc.com",
+    "MAIL_FROM": "TexasTradeCE <no-reply@texastradece.com>",
+    "MAIL_REPLY_TO": "niccolo@tyrantinc.com"
+  }
+}

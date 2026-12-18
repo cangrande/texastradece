@@ -1,0 +1,14 @@
+# Copy to .dev.vars (gitignored). scripts/setup-local.mjs generates one for you.
+SESSION_SECRET=replace-with-64-hex-chars
+PAYMENT_MODE=mock
+EMAIL_MODE=console
+NEXT_PUBLIC_TDLR_STATUS=pending
+STRIPE_WEBHOOK_SECRET=whsec_replace_me
+# Only used when PAYMENT_MODE=stripe (written by scripts/bootstrap-stripe.sh):
+STRIPE_SECRET_KEY=
+STRIPE_PRICE_SINGLE=
+STRIPE_PRICE_BULK=
+RESEND_API_KEY=
+SITE_URL=http://localhost:8787
+TDLR_COURSE_NUMBER=PENDING-ASSIGNMENT
+TDLR_PROVIDER_NUMBER=PENDING-ASSIGNMENT

@@ -1,0 +1,459 @@
++-----------------------------------------------------------------------+
+| COMPLETE AUTONOMOUS BUILD PRD (v8.0)                                  |
+|                                                                       |
+| TexasTradeCE.com — Operator Runbook, Claude Code + Chrome Setup,      |
+| Stripe Provisioning & Cloudflare Spec                                 |
++=======================================================================+
++-----------------------------------------------------------------------+
+
+  -----------------------------------------------------------------------
+  Attribute                           Specification
+  ----------------------------------- -----------------------------------
+  Project / Domain                    TexasTradeCE.com (Registered & DNS
+                                      Managed via Cloudflare Registrar)
+
+  Owner / Operator                    Tyrant Inc. (Admin & Email Routing
+                                      Target: niccolo@tyrantinc.com)
+
+  Execution Environment               Claude Code as a local project
+                                      (optional: Claude in Chrome via
+                                      'claude --chrome')
+
+  Edge Stack                          Next.js (App Router) +
+                                      @opennextjs/cloudflare | Cloudflare
+                                      Workers, D1 (SQLite), Private R2
+
+  Stripe Account Flow                 Existing Stripe Login via 'stripe
+                                      login' (Target: TexasTradeCE
+                                      sub-account under eurodrivepass
+                                      login)
+
+  Email Infrastructure                Inbound: Cloudflare Email Routing
+                                      -> niccolo@tyrantinc.com |
+                                      Outbound: Console (dev) / Resend
+                                      (prod)
+
+  Pricing Model                       $9.95 USD (Single Enrollment) |
+                                      $7.95/seat USD (Bulk 5+ Contractor
+                                      Vouchers)
+
+  Regulatory Filings                  TDLR Form MUL101 ($200 Provider
+                                      Fee) + Form ELC100N ($100 Course
+                                      Fee)
+
+  Target SLA                          Instant Private PDF Certificate
+                                      (only when approved) | <24-Hour
+                                      Electronic TDLR Reporting
+  -----------------------------------------------------------------------
+
+0. Operator Runbook: How to Launch in Claude Code
+
+Run this specification inside Claude Code as a local project (do NOT run
+solely in the standalone browser extension, which cannot create local
+repositories, run Wrangler D1 migrations, or execute Stripe CLI
+commands). Optionally connect the Claude in Chrome extension ('claude
+--chrome' or '/chrome') so Claude Code can also open and test the live
+UI in Chrome.
+
+0.1 Local Project Setup (30 Seconds)
+
+  -----------------------------------------------------------------------
+  # 1. Create a clean project folder and copy this PRD into it
+  mkdir texastradece && cd texastradece
+  # Place TexasTradeCE_PRD_v8.docx inside ./texastradece/
+  # 2. Launch Claude Code in this folder (use --chrome to enable
+  automated browser UI testing)
+  claude --chrome
+  # (Alternatively, open the ./texastradece folder in VS Code or Claude
+  Desktop -> Claude Code tab)
+  -----------------------------------------------------------------------
+
+  -----------------------------------------------------------------------
+
+0.2 Copy-Paste Kickoff Prompt for Claude Code
+
++-----------------------------------------------------------------------+
+| EXACT KICKOFF PROMPT (PASTE INTO CLAUDE CODE)                         |
+|                                                                       |
+| "Read TexasTradeCE_PRD_v8.docx in this directory and execute it       |
+| end-to-end. Do not stop to ask questions except printing the 'stripe  |
+| login' browser URL once if Stripe CLI is not already authenticated.   |
+| Build the full Next.js + @opennextjs/cloudflare app, apply D1         |
+| migrations, seed all 8 lessons and 24 quiz questions, run             |
+| scripts/verify.mjs, and (if Chrome is connected) verify /enroll and   |
+| /course tab-pause behavior in the browser. Finish only after all      |
+| verification checks pass and GO_LIVE_SETUP.md is written."            |
++=======================================================================+
++-----------------------------------------------------------------------+
+
++-----------------------------------------------------------------------+
+| PRIMARY DIRECTIVE TO CODING LLM (READ FIRST — EXECUTE END-TO-END)     |
+|                                                                       |
+| 1. Scaffold, implement, migrate, seed, build, and verify the entire   |
+| TexasTradeCE.com application end-to-end without pausing for human     |
+| input.                                                                |
+|                                                                       |
+| 2. For Stripe payments, DO NOT use 'stripe sandbox create' and DO NOT |
+| ask the user for passwords or manual Dashboard clicks. Run 'stripe    |
+| login' (printing the one-click browser URL once if not                |
+| authenticated), switch to the TexasTradeCE sub-account (or            |
+| eurodrivepass if not yet split), and programmatically create all      |
+| Products, Prices, and Webhook Endpoints via Stripe CLI/API.           |
+|                                                                       |
+| 3. If the Stripe CLI binary is unavailable in the container or the    |
+| user skips browser auth, automatically fall back to PAYMENT_MODE=mock |
+| so the build and verification suite still pass cleanly.               |
+|                                                                       |
+| 4. Auto-configure Next.js + @opennextjs/cloudflare, Wrangler local D1 |
+| & private R2 emulation, and a random SESSION_SECRET in .dev.vars. Run |
+| scripts/verify.mjs (and live Chrome UI checks if --chrome is          |
+| attached) before finishing.                                           |
++=======================================================================+
++-----------------------------------------------------------------------+
+
+1. Automated Stripe Provisioning (Existing Login via Stripe CLI)
+
+Provision Stripe directly against the operator's existing login using
+browser-authorized Stripe CLI sessions. Important Stripe Policy:
+Independent websites require separate Stripe sub-accounts so Texas
+electricians see 'TEXASTRADECE' (not 'EURODRIVEPASS') on their bank
+statements and avoid fraud disputes. If the operator has created the
+'TexasTradeCE' sub-account under their existing login, target it first;
+otherwise fall back to 'eurodrivepass' for initial setup and print a
+clear reminder in GO_LIVE_SETUP.md.
+
+  -----------------------------------------------------------------------
+  # Executed automatically by scripts/bootstrap-stripe.sh
+  # 1. Check existing Stripe CLI authentication
+  if ! stripe login list >/dev/null 2>&1; then
+  echo ">>> ACTION REQUIRED ONCE: Click the Stripe CLI link below and
+  click 'Allow' in your browser <<<"
+  stripe login
+  fi
+  # 2. Switch to the TexasTradeCE sub-account under the operator's login
+  (fallback: eurodrivepass)
+  # Parse 'stripe login list' for account matching 'TexasTradeCE', else
+  'eurodrivepass'
+  stripe switch <RESOLVED_ACCOUNT_ID>
+  # 3. Create Products & Prices programmatically (idempotent lookup by
+  metadata.app='texastradece')
+  # - Product 1: "4-Hour Texas Electrician CE (2026 NEC)" -> $9.95 USD
+  (unit_amount=995)
+  # - Product 2: "Texas Electrician CE Team Seat (5+ Bulk)" -> $7.95 USD
+  (unit_amount=795)
+  # Save returned price_... IDs to .dev.vars as STRIPE_PRICE_SINGLE and
+  STRIPE_PRICE_BULK
+  # 4. Local Dev Webhook Secret (no Dashboard clicks needed)
+  WEBHOOK_SECRET=$(stripe listen --print-secret)
+  # Write STRIPE_SECRET_KEY (from CLI profile), STRIPE_WEBHOOK_SECRET,
+  STRIPE_PRICE_SINGLE, STRIPE_PRICE_BULK to .dev.vars
+  # 5. Production Webhook Registration (executed by
+  scripts/deploy-stripe-live.sh with --live)
+  # POST /v1/webhook_endpoints:
+  # url=https://texastradece.com/api/webhooks/stripe
+  # enabled_events[]=checkout.session.completed
+  # Capture returned 'secret' (whsec_...) and push directly to Cloudflare
+  Workers:
+  # echo "$LIVE_WHSEC" | npx wrangler secret put STRIPE_WEBHOOK_SECRET
+  # echo "$LIVE_SK" | npx wrangler secret put STRIPE_SECRET_KEY
+  # 6. Fallback Guard: If 'stripe' CLI is not installed, set
+  PAYMENT_MODE=mock in .dev.vars
+  # so /mock-checkout fires signed local webhooks to
+  /api/webhooks/stripe.
+  -----------------------------------------------------------------------
+
+  -----------------------------------------------------------------------
+
+2. Cloudflare Workers, OpenNext & Email Architecture
+
+Use Next.js (App Router) with @opennextjs/cloudflare@latest. Do NOT use
+the deprecated @cloudflare/next-on-pages adapter. Generate
+wrangler.jsonc and open-next.config.ts exactly as specified below:
+
+  -----------------------------------------------------------------------
+  // wrangler.jsonc
+  {
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "texastradece",
+  "main": ".open-next/worker.js",
+  "upload_source_maps": true,
+  "compatibility_date": "2026-12-18",
+  "compatibility_flags": ["nodejs_compat"],
+  "assets": { "directory": ".open-next/assets", "binding": "ASSETS" },
+  "observability": { "enabled": true },
+  "d1_databases": [
+  { "binding": "DB", "database_name": "texastradece-db", "database_id":
+  "LOCAL_DEV_ID" }
+  ],
+  "r2_buckets": [
+  { "binding": "CERTIFICATES_BUCKET", "bucket_name":
+  "texastradece-private-certs" }
+  ]
+  }
+  // open-next.config.ts
+  import { defineCloudflareConfig } from "@opennextjs/cloudflare";
+  export default defineCloudflareConfig();
+  -----------------------------------------------------------------------
+
+  -----------------------------------------------------------------------
+
+-   Inbound Email: Cloudflare Email Routing forwards *@texastradece.com
+    (support@, tdlr@, billing@) directly to niccolo@tyrantinc.com.
+
+-   Outbound Transactional Email: Runs in EMAIL_MODE=console during
+    build/dev (writes OTP codes, purchase receipts, PDF links, and TDLR
+    notices to D1 table dev_outbox, viewable at /admin/outbox). Switches
+    to EMAIL_MODE=resend in production authenticated on texastradece.com
+    (SPF/DKIM/DMARC) with Reply-To: niccolo@tyrantinc.com.
+
+-   Private R2 Storage: CERTIFICATES_BUCKET MUST have public access
+    disabled. All student PDF certificates are served strictly through
+    authenticated session checks (/api/certificate/[id]) or short-lived
+    pre-signed URLs so license numbers and PII are never publicly
+    exposed.
+
+3. Verified TDLR Compliance Rules (Hard Constraints)
+
+  -----------------------------------------------------------------------
+  Regulatory Requirement              Verified Rule & Engineering
+                                      Implementation
+  ----------------------------------- -----------------------------------
+  Provider Registration (Form MUL101) Confirmed $200.00 non-refundable
+                                      fee. Physical street address
+                                      REQUIRED for permanent record
+                                      retention (P.O. Box prohibited for
+                                      physical address; P.O. Box allowed
+                                      for mailing). Mail to TDLR, P.O.
+                                      Box 12157, Austin, TX 78711-2157.
+
+  Course Approval (Form ELC100N)      Confirmed $100.00 non-refundable
+                                      fee. Requires active internet test
+                                      login (reviewer@texastradece.com)
+                                      unlocking all 8 lessons immediately
+                                      for TDLR content evaluation.
+
+  Seat-Time & No Partial Credit       1 CE Hour = 50 minutes actual
+                                      instruction. 4 CE Hours = 200
+                                      minutes (12,000 seconds).
+                                      Server-validated 15s heartbeats
+                                      while tab is visible; rejects >20s
+                                      clock jumps; no partial credit.
+
+  2026 NEC Active Standard            2026 NEC is active in Texas
+                                      (effective Sept. 1, 2026 under 16
+                                      TAC §73.100). Course covers new
+                                      Article 120 (Load Calculations),
+                                      new Article 130 (Energy
+                                      Management/Power Control), and
+                                      Texas amendment to 210.8(F), plus
+                                      Occ. Code Ch. 1305, 16 TAC Ch. 73,
+                                      and NFPA 70E.
+
+  Duplicate Course Prevention         TDLR prohibits licensees from
+                                      receiving CE credit for repeating
+                                      the same course number. Enrollment
+                                      flow MUST check D1 for prior
+                                      completion of the same TDLR Course
+                                      # by that license number and block
+                                      before charging.
+
+  Pre-Approval Safety Gate            While NEXT_PUBLIC_TDLR_STATUS !==
+                                      'approved', site displays 'Pending
+                                      TDLR Approval' and hard-blocks live
+                                      PDF compliance certificates
+                                      (returns watermarked SAMPLE preview
+                                      only).
+
+  Reporting & 1-Year Retention        Report completions to TDLR within 7
+                                      days (target SLA: <24 hours).
+                                      Certificate instructs licensee to
+                                      retain a copy for at least 1 year
+                                      for TDLR audit inspection.
+  -----------------------------------------------------------------------
+
+4. Database Schema (Cloudflare D1 / SQLite)
+
+  -----------------------------------------------------------------------
+  CREATE TABLE users (
+  id TEXT PRIMARY KEY,
+  email TEXT UNIQUE NOT NULL,
+  legal_first_name TEXT NOT NULL,
+  legal_last_name TEXT NOT NULL,
+  tdlr_license_number TEXT NOT NULL,
+  tdlr_license_type TEXT NOT NULL,
+  license_expiration_date TEXT,
+  phone TEXT,
+  role TEXT DEFAULT 'student', -- 'student' | 'reviewer' | 'admin'
+  created_at INTEGER NOT NULL
+  );
+  CREATE TABLE auth_otps (
+  id TEXT PRIMARY KEY,
+  email TEXT NOT NULL,
+  code_hash TEXT NOT NULL, -- SHA-256 hashed 6-digit OTP
+  attempts INTEGER DEFAULT 0, -- max 5 attempts before lock
+  expires_at INTEGER NOT NULL, -- 10-minute expiry
+  consumed_at INTEGER,
+  created_at INTEGER NOT NULL
+  );
+  CREATE TABLE stripe_events (
+  event_id TEXT PRIMARY KEY, -- guarantees webhook idempotency
+  event_type TEXT NOT NULL,
+  processed_at INTEGER NOT NULL
+  );
+  CREATE TABLE enrollments (
+  id TEXT PRIMARY KEY,
+  user_id TEXT NOT NULL REFERENCES users(id),
+  tdlr_course_number TEXT NOT NULL, -- enforces TDLR no-repeat-course
+  rule
+  stripe_session_id TEXT UNIQUE,
+  voucher_code_used TEXT,
+  status TEXT DEFAULT 'in_progress', -- 'in_progress' | 'completed' |
+  'reported_to_tdlr'
+  total_seconds_completed INTEGER DEFAULT 0,
+  current_lesson_id TEXT,
+  completed_at INTEGER,
+  tdlr_reported_at INTEGER,
+  certificate_number TEXT UNIQUE,
+  certificate_r2_key TEXT,
+  created_at INTEGER NOT NULL
+  );
+  CREATE TABLE lesson_progress (
+  id TEXT PRIMARY KEY,
+  enrollment_id TEXT NOT NULL REFERENCES enrollments(id),
+  lesson_id TEXT NOT NULL,
+  required_seconds INTEGER NOT NULL,
+  accumulated_seconds INTEGER DEFAULT 0,
+  quiz_passed INTEGER DEFAULT 0,
+  completed_at INTEGER,
+  last_heartbeat_at INTEGER,
+  UNIQUE(enrollment_id, lesson_id)
+  );
+  CREATE TABLE vouchers (
+  code TEXT PRIMARY KEY,
+  purchaser_email TEXT NOT NULL,
+  company_name TEXT,
+  stripe_session_id TEXT NOT NULL,
+  redeemed_by_user_id TEXT REFERENCES users(id),
+  redeemed_at INTEGER,
+  created_at INTEGER NOT NULL
+  );
+  CREATE TABLE audit_logs (
+  id TEXT PRIMARY KEY,
+  enrollment_id TEXT,
+  event_type TEXT NOT NULL, -- 'enrolled' | 'heartbeat' | 'lesson_done' |
+  'cert_issued' | 'tdlr_reported'
+  metadata_json TEXT,
+  created_at INTEGER NOT NULL
+  );
+  CREATE TABLE dev_outbox (
+  id TEXT PRIMARY KEY,
+  to_email TEXT NOT NULL,
+  subject TEXT NOT NULL,
+  body_text TEXT NOT NULL,
+  created_at INTEGER NOT NULL
+  );
+  -----------------------------------------------------------------------
+
+  -----------------------------------------------------------------------
+
+5. 8-Lesson Curriculum Seed (200 Minutes = 12,000 Seconds)
+
+  --------------------------------------------------------------------------
+  Lesson            Statutory Topic      Duration          Seconds
+                    Coverage (2026 NEC +                   
+                    TX Law + NFPA 70E)                     
+  ----------------- -------------------- ----------------- -----------------
+  1.1               2026 NEC:            25 mins           1,500s
+                    Organization,                          
+                    Article 100                            
+                    Definitions,                           
+                    Listing/Labeling &                     
+                    Torque                                 
+
+  1.2               2026 NEC: New        25 mins           1,500s
+                    Article 120 (Load                      
+                    Calcs) & New Article                   
+                    130 (Energy                            
+                    Management)                            
+
+  1.3               2026 NEC: GFCI       25 mins           1,500s
+                    (incl. Texas                           
+                    210.8(F) Amendment),                   
+                    AFCI & Surge                           
+                    Protection                             
+
+  1.4               2026 NEC: Services,  25 mins           1,500s
+                    Grounding/Bonding,                     
+                    EV Bidirectional                       
+                    Power & ESS                            
+
+  2.1               Texas Electrician    25 mins           1,500s
+                    Law: Occupations                       
+                    Code Ch. 1305                          
+                    (Licensing, Scope &                    
+                    Supervision)                           
+
+  2.2               Texas Admin Rules:   25 mins           1,500s
+                    16 TAC Ch. 73                          
+                    (Contractors,                          
+                    Renewals, Ads &                        
+                    Enforcement)                           
+
+  3.1               NFPA 70E: Safety     25 mins           1,500s
+                    Programs, Energized                    
+                    Work Permits &                         
+                    Lockout/Tagout                         
+                    (LOTO)                                 
+
+  3.2               NFPA 70E: Shock &    25 mins           1,500s
+                    Arc-Flash Risk                         
+                    Assessments,                           
+                    Boundaries, Labeling                   
+                    & PPE                                  
+
+  TOTAL             Full 4.0 CE Hour     200 mins          12,000s
+                    Requirement + 24                       
+                    Review Quiz                            
+                    Questions (3 per                       
+                    lesson)                                
+  --------------------------------------------------------------------------
+
+6. Core Routes, Automated Verification & Go-Live Sequence
+
+-   Required Application Routes: / (SEO/AEO landing + Course/FAQPage
+    JSON-LD), /enroll ($9.95 single & $7.95 bulk 5+ seats), /redeem
+    (voucher redemption), /mock-checkout (fallback only when
+    PAYMENT_MODE=mock), /course (mobile player, 15s heartbeat,
+    visibility pause, quiz gate, reviewer fast-inspect banner),
+    /api/webhooks/stripe (signature-verified & idempotent via
+    stripe_events), /api/certificate/[id] (pdf-lib -> private R2 with
+    session auth), /admin (protected for niccolo@tyrantinc.com, TDLR CSV
+    export + mark reported), and /admin/outbox (console email viewer).
+
+-   Mandatory API Self-Test (scripts/verify.mjs): Agent must run
+    scripts/verify.mjs against local OpenNext preview and assert PASS
+    on: (1) $9.95 checkout provisions enrollment in D1, (2) 5-seat bulk
+    checkout generates 5 unique TXCE-XXXX-XXXX vouchers, (3) duplicate
+    Stripe webhook event_id returns HTTP 200 without duplicating
+    records, (4) duplicate TDLR Course # enrollment for the same license
+    number is blocked, (5) heartbeat rejects forged >20s clock
+    jumps, (6) /api/certificate/[id] returns HTTP 403 when
+    unauthenticated and watermarked sample when status=pending, (7)
+    /admin exports valid TDLR CSV and logs confirmation email to
+    dev_outbox.
+
+-   Optional Live Browser Verification (If Claude in Chrome Is
+    Connected): Open local preview URL in Chrome, click through /enroll
+    -> checkout -> /course, verify zero browser console errors, confirm
+    seat-time timer pauses when switching tabs, and verify
+    reviewer@texastradece.com unlocks all 8 lessons.
+
+-   One-Command Production Deploy (GO_LIVE_SETUP.md): Agent generates
+    GO_LIVE_SETUP.md containing the exact deployment commands: (1)
+    confirm TexasTradeCE sub-account in Stripe Dashboard (under
+    eurodrivepass login), (2) run scripts/deploy-stripe-live.sh to
+    create live $9.95/$7.95 prices + register live webhook + push
+    STRIPE_SECRET_KEY & STRIPE_WEBHOOK_SECRET to Cloudflare, (3) run
+    wrangler d1 create + wrangler r2 bucket create + set RESEND_API_KEY
+    & SESSION_SECRET, (4) flip NEXT_PUBLIC_TDLR_STATUS=approved once
+    TDLR issues Provider # and Course #, and (5) run npm run deploy.

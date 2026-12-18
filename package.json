@@ -1,0 +1,33 @@
+{
+  "name": "texastradece",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "typecheck": "tsc --noEmit",
+    "db:migrate": "wrangler d1 migrations apply texastradece-db --local",
+    "db:seed": "node scripts/seed.mjs --local",
+    "db:reset": "rm -rf .wrangler/state && npm run db:migrate && npm run db:seed",
+    "cf:build": "opennextjs-cloudflare build",
+    "preview": "opennextjs-cloudflare build && opennextjs-cloudflare preview",
+    "deploy": "opennextjs-cloudflare build && opennextjs-cloudflare deploy",
+    "verify": "node scripts/verify.mjs",
+    "cf-typegen": "wrangler types --include-env=false cloudflare-runtime.d.ts"
+  },
+  "dependencies": {
+    "@opennextjs/cloudflare": "^1.21.2",
+    "next": "^16.5.3",
+    "pdf-lib": "^1.17.1",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "typescript": "^7.1.2",
+    "wrangler": "^4.176.0"
+  }
+}
